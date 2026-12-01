@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visor Legislativo en Tiempo Real - Parlament de les Illes Balears</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Merriweather para toques institucionales -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Merriweather:wght@700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Merriweather', 'serif'],
+                    },
+                    colors: {
+                        balear: {
+                            navy: '#0F2537',      // Azul marino institucional profundo
+                            blue: '#1B3B5A',      // Azul institucional secundario
+                            crimson: '#8B1E24',   // Granate/Rojo institucional balear
+                            gold: '#C59B27',      // Dorado heráldico
+                            goldLight: '#FBF7EB', // Fondo dorado suave
+                            slate: '#F4F6F9'      // Gris fondo limpio
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Personalización sutil de barras de desplazamiento para el tablero Kanban */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        /* Animación de pulso en vivo */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.8; }
+            100% { transform: scale(2.2); opacity: 0; }
+        }
+        .live-dot::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 0;
+            width: 100%; height: 100%;
+            background-color: #10b981;
+            border-radius: 50%;
+            animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+
+        /* Destello para tarjeta recién actualizada */
+        @keyframes highlight-card {
+            0% { box-shadow: 0 0 0 4px rgba(197, 155, 39, 0.6); background-color: #FBF7EB; }
+            100% { box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1); background-color: #ffffff; }
+        }
+        .card-updated {
+            animation: highlight-card 2.5s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-balear-slate text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- BARRA SUPERIOR INSTITUCIONAL -->
+    <header class="bg-balear-navy text-white shadow-lg border-b-4 border-balear-gold sticky top-0 z-30">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-4 gap-4">
+                
+                <!-- Identidad y Título -->
+                <div class="flex items-center gap-4">
+                    <!-- Emblema SVG estilizado del Parlament -->
+                    <div class="w-12 h-12 rounded-xl bg-white/10 border border-balear-gold/40 flex items-center justify-center shrink-0 shadow-inner">
+                        <svg class="w-7 h-7 text-balear-gold" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path d="M3 21h18M4 18h16M6 18V9M10 18V9M14 18V9M18 18V9M12 3L2 9h20L12 3z" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-balear-gold">
+                            <span>XI Legislatura</span>
+                            <span>•</span>
+                            <span>parlamentib.es</span>
+                        </div>
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white leading-snug">
+                            Visor Legislativo en Tiempo Real <span class="hidden sm:inline font-normal text-slate-300">| Parlament de les Illes Balears</span>
+                        </h1>
+                    </div>
+                </div>
+
+                <!-- Controles de Estado en Vivo y Simulación -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- Indicador de conexión en tiempo real -->
+                    <div class="flex items-center gap-2.5 bg-balear-blue/80 border border-white/15 px-3.5 py-2 rounded-lg text-xs">
+                        <span class="relative flex h-2.5 w-2.5 live-dot">
+                            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
+                        </span>
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:gap-1.5">
+                            <span class="font-semibold text-emerald-300">En vivo</span>
+                            <span class="text-slate-300 hidden md:inline">•</span>
+                            <span id="last-sync-text" class="text-slate-300">Última sincronización hace unos segundos</span>
+                        </div>
+                    </div>
+
+                    <!-- Botón Simular Actualización -->
+                    <button onclick="simulateLiveUpdate()" class="inline-flex items-center gap-2 bg-balear-crimson hover:bg-red-800 active:scale-[0.99] text-white text-xs sm:text-sm font-medium px-4 py-2 rounded-lg shadow-sm border border-red-400/30 transition cursor-pointer">
+                        <i data-lucide="radio" class="w-4 h-4 text-amber-300"></i>
+                        <span>Simular actualización en tiempo real</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- SECCIÓN 1: KPIs RESUMEN -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Indicadores clave legislativos">
+            <!-- KPI 1 -->
+            <div class="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">En Tramitación Activa</p>
+                    <p id="kpi-active" class="text-3xl font-bold text-balear-navy mt-1">0</p>
+                    <p class="text-xs text-slate-500 mt-1">Iniciativas en curso (Fases 1–5)</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-blue-50 text-balear-blue flex items-center justify-center">
+                    <i data-lucide="file-text" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <!-- KPI 2 -->
+            <div class="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">En Plazo de Enmiendas</p>
+                    <p id="kpi-amendments" class="text-3xl font-bold text-amber-600 mt-1">0</p>
+                    <p class="text-xs text-slate-500 mt-1">Abiertas a aportaciones de grupos</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                    <i data-lucide="file-edit" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <!-- KPI 3 -->
+            <div class="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Próximas a Pleno</p>
+                    <p id="kpi-plenary" class="text-3xl font-bold text-balear-crimson mt-1">0</p>
+                    <p class="text-xs text-slate-500 mt-1">En Comisión o debate final</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-red-50 text-balear-crimson flex items-center justify-center">
+                    <i data-lucide="gavel" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <!-- KPI 4 -->
+            <div class="bg-white rounded-xl p-5 border border-slate-200/80 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Aprobadas en Legislatura</p>
+                    <p id="kpi-approved" class="text-3xl font-bold text-emerald-700 mt-1">0</p>
+                    <p class="text-xs text-slate-500 mt-1">Publicadas en BOPIB / BOIB</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                    <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECCIÓN 2: BARRA DE FILTROS Y SELECTOR DE VISTA -->
+        <section class="bg-white rounded-xl p-4 border border-slate-200/80 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            
+            <!-- Buscador y Filtros -->
+            <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 flex-1">
+                <!-- Input de búsqueda -->
+                <div class="relative flex-1 min-w-[240px] max-w-md">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" placeholder="Buscar por expediente (ej. PRLE-0001) o materia..." 
+                           class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-balear-blue focus:bg-white transition">
+                </div>
+
+                <!-- Filtro Tipo de Iniciativa -->
+                <div class="relative">
+                    <select id="filter-type" class="w-full sm:w-auto appearance-none pl-3.5 pr-9 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-balear-blue cursor-pointer">
+                        <option value="ALL">Todos los tipos</option>
+                        <option value="Proyecto de Ley">Proyecto de Ley (PRLE)</option>
+                        <option value="Proposición de Ley">Proposición de Ley (PRPL)</option>
+                        <option value="Decreto Ley">Decreto Ley (DECL)</option>
+                    </select>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </div>
+
+                <!-- Filtro Grupo Parlamentario / Proponente -->
+                <div class="relative">
+                    <select id="filter-group" class="w-full sm:w-auto appearance-none pl-3.5 pr-9 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-balear-blue cursor-pointer">
+                        <option value="ALL">Todos los proponentes</option>
+                        <option value="Govern de les Illes Balears">Govern de les Illes Balears</option>
+                        <option value="GP Popular">GP Popular</option>
+                        <option value="GP Socialista">GP Socialista</option>
+                        <option value="GP VOX">GP VOX</option>
+                        <option value="GP MÉS per Mallorca">GP MÉS per Mallorca</option>
+                        <option value="GP Mixto">GP Mixto</option>
+                    </select>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </div>
+
+                <!-- Botón Reset filtros (oculto si no hay filtros activos) -->
+                <button id="reset-filters-btn" onclick="resetFilters()" class="hidden text-xs font-medium text-balear-crimson hover:underline px-2 py-1.5 cursor-pointer">
+                    Limpiar filtros
+                </button>
+            </div>
+
+            <!-- Selector de Vista (Kanban vs Lista) -->
+            <div class="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200 self-start lg:self-auto">
+                <button id="btn-view-kanban" onclick="switchView('kanban')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-md text-sm font-medium transition bg-white text-balear-navy shadow-sm cursor-pointer">
+                    <i data-lucide="columns-3" class="w-4 h-4"></i>
+                    <span>Tablero Kanban</span>
+                </button>
+                <button id="btn-view-list" onclick="switchView('list')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-md text-sm font-medium transition text-slate-600 hover:text-balear-navy cursor-pointer">
+                    <i data-lucide="list" class="w-4 h-4"></i>
+                    <span>Lista Detallada</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- SECCIÓN 3A: VISTA TABLERO KANBAN (6 FASES PARLAMENTARIAS) -->
+        <section id="view-kanban" class="overflow-x-auto pb-4">
+            <div id="kanban-board" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-4 min-w-[320px] xl:min-w-[1380px]">
+                <!-- Las columnas se renderizan dinámicamente con JavaScript -->
+            </div>
+        </section>
+
+        <!-- SECCIÓN 3B: VISTA LISTA / TABLA DETALLADA -->
+        <section id="view-list" class="hidden bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            <th class="py-3.5 px-4">Expediente</th>
+                            <th class="py-3.5 px-4">Iniciativa Legislativa</th>
+                            <th class="py-3.5 px-4">Proponente</th>
+                            <th class="py-3.5 px-4">Fase Actual</th>
+                            <th class="py-3.5 px-4 w-48">Progreso</th>
+                            <th class="py-3.5 px-4 text-right">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="list-table-body" class="divide-y divide-slate-100 text-sm">
+                        <!-- Filas renderizadas dinámicamente -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- PIE DE PÁGINA INSTITUCIONAL -->
+    <footer class="bg-white border-t border-slate-200 py-4 px-4 sm:px-6 lg:px-8 mt-auto">
+        <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <p>Fuente de datos simulada estructurada según el Reglamento del <strong>Parlament de les Illes Balears</strong> (XI Legislatura).</p>
+            <p>BOPIB • Butlletí Oficial del Parlament de les Illes Balears</p>
+        </div>
+    </footer>
+
+    <!-- PANEL LATERAL (SLIDE-OVER) DE DETALLE DEL EXPEDIENTE -->
+    <div id="detail-drawer-backdrop" onclick="closeDetailDrawer()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden transition-opacity opacity-0"></div>
+    
+    <aside id="detail-drawer" class="fixed top-0 right-0 h-full w-full max-w-2xl bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col border-l border-slate-200">
+        <!-- Cabecera del Drawer -->
+        <div class="bg-balear-navy text-white px-6 py-5 flex items-start justify-between gap-4 border-b-4 border-balear-gold">
+            <div>
+                <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                    <span id="drawer-code" class="font-mono text-xs font-bold bg-balear-gold text-balear-navy px-2.5 py-0.5 rounded">11-2026/PRLE-0001</span>
+                    <span id="drawer-type" class="text-xs font-medium bg-white/15 text-white px-2.5 py-0.5 rounded">Proyecto de Ley</span>
+                </div>
+                <h2 id="drawer-title" class="text-lg font-bold leading-snug text-white">Título de la ley</h2>
+            </div>
+            <button onclick="closeDetailDrawer()" class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition cursor-pointer shrink-0" aria-label="Cerrar panel">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <!-- Cuerpo desplazable del Drawer -->
+        <div class="flex-1 overflow-y-auto p-6 space-y-6">
+            
+            <!-- Metadatos clave -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                <div>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Autor / Proponente</span>
+                    <span id="drawer-proponent" class="text-sm font-semibold text-balear-navy mt-0.5 block">Govern de les Illes Balears</span>
+                </div>
+                <div>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Fecha de Registro</span>
+                    <span id="drawer-date" class="text-sm font-medium text-slate-700 mt-0.5 block">12/02/2026</span>
+                </div>
+                <div>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Comisión Competente</span>
+                    <span id="drawer-committee" class="text-sm font-medium text-slate-700 mt-0.5 block">Comisión de Hacienda y Presupuestos</span>
+                </div>
+                <div>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 block">Procedimiento</span>
+                    <span id="drawer-procedure" class="text-sm font-medium text-slate-700 mt-0.5 block">Ordinario</span>
+                </div>
+            </div>
+
+            <!-- Resumen / Objeto de la iniciativa -->
+            <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Objeto y síntesis de la iniciativa</h3>
+                <p id="drawer-summary" class="text-sm text-slate-600 leading-relaxed bg-white border border-slate-200 rounded-xl p-4">
+                    Descripción detallada del proyecto normativo...
+                </p>
+            </div>
+
+            <!-- Documentación Oficial (Enlaces simulados BOPIB) -->
+            <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">Documentación Oficial (BOPIB)</h3>
+                <div id="drawer-docs" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <!-- Enlaces generados dinámicamente -->
+                </div>
+            </div>
+
+            <!-- Línea de Tiempo Cronológica (6 Fases) -->
+            <div>
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Trazabilidad de Tramitación Parlamentaria</h3>
+                    <span id="drawer-progress-badge" class="text-xs font-semibold text-balear-blue bg-blue-50 px-2.5 py-0.5 rounded-full">Fase 2 de 6</span>
+                </div>
+                <div id="drawer-timeline" class="relative pl-6 border-l-2 border-slate-200 space-y-6 ml-2">
+                    <!-- Hitos generados dinámicamente -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Pie del Drawer -->
+        <div class="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+            <span class="text-xs text-slate-500">Sincronizado con el registro electrónico parlamentario</span>
+            <button onclick="closeDetailDrawer()" class="px-4 py-2 bg-balear-navy hover:bg-balear-blue text-white text-sm font-medium rounded-lg transition cursor-pointer">
+                Cerrar ficha
+            </button>
+        </div>
+    </aside>
+
+    <!-- CONTENEDOR DE NOTIFICACIONES TOAST EN TIEMPO REAL -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-3 max-w-md w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- LÓGICA DE LA APLICACIÓN -->
+    <script>
+        // Definición de las 6 fases parlamentarias reales según Reglamento del Parlament
+        const PHASES = [
+            { id: 1, short: "1. Admisión a trámite", full: "Admisión a trámite y publicación", desc: "Calificación por la Mesa del Parlament y publicación en el BOPIB." },
+            { id: 2, short: "2. Enmiendas", full: "Plazo de presentación de enmiendas", desc: "Plazo de 15 días para enmiendas a la totalidad y al articulado." },
+            { id: 3, short: "3. Ponencia", full: "Informe de Ponencia", desc: "Estudio de las enmiendas por los ponentes designados en comisión." },
+            { id: 4, short: "4. Comisión", full: "Dictamen de Comisión", desc: "Debate y votación del informe de ponencia en la comisión competente." },
+            { id: 5, short: "5. Pleno", full: "Debate y Votación en Pleno", desc: "Debate final de totalidad y articulado en sesión plenaria." },
+            { id: 6, short: "6. Aprobada / BOIB", full: "Aprobada y Publicada (BOPIB/BOIB)", desc: "Sanción, promulgación y publicación oficial como Ley de les Illes Balears." }
+        ];
+
+        // Datos realistas de expedientes legislativos de la XI Legislatura
+        let billsData = [
+            {
+                id: "11-2026/PRLE-0001",
+                type: "Proyecto de Ley",
+                typeBadge: "PRLE",
+                title: "Proyecto de Ley de medidas urgentes para el acceso a la vivienda protegida y regeneración urbana en las Illes Balears",
+                proponent: "Govern de les Illes Balears",
+                committee: "Comisión de Ordenación Territorial, Vivienda y Movilidad",
+                procedure: "Urgencia",
+                regDate: "14/01/2026",
+                lastUpdate: "Hoy, 11:20",
+                phase: 4,
+                summary: "Establece mecanismos de colaboración público-privada para la cesión de suelo dotacional, agiliza licencias urbanísticas para vivienda a precio limitado y crea el registro autonómico de viviendas vacías.",
+                history: {
+                    1: { date: "16/01/2026", note: "Admitido a trámite por la Mesa. Publicado en BOPIB núm. 112." },
+                    2: { date: "05/02/2026", note: "Finalizado plazo. Registradas 142 enmiendas parciales y 2 a la totalidad." },
+                    3: { date: "24/02/2026", note: "Informe de la Ponencia aprobado con incorporación de 28 enmiendas transaccionales." },
+                    4: { date: "01/12/2026", note: "Convocada sesión de Comisión para emisión de Dictamen final." }
+                },
+                docs: [
+                    { title: "Texto del Proyecto de Ley (BOPIB 112)", code: "PDF • 1.4 MB" },
+                    { title: "Escrito de Enmiendas de los Grupos", code: "PDF • 3.2 MB" },
+                    { title: "Informe de la Ponencia", code: "PDF • 890 KB" }
+                ]
+            },
+            {
+                id: "11-2026/PRLE-0003",
+                type: "Proyecto de Ley",
+                typeBadge: "PRLE",
+                title: "Proyecto de Ley de Presupuestos Generales de la Comunidad Autónoma de les Illes Balears para el ejercicio 2027",
+                proponent: "Govern de les Illes Balears",
+                committee: "Comisión de Hacienda y Presupuestos",
+                procedure: "Especial Presupuestario",
+                regDate: "30/10/2026",
+                lastUpdate: "Ayer, 18:05",
+                phase: 2,
+                summary: "Define el estado de ingresos y gastos de la CAIB para 2027, con refuerzo en partidas sanitarias, educativas, transición hídrica e inversiones estatutarias en Mallorca, Menorca, Eivissa y Formentera.",
+                history: {
+                    1: { date: "03/11/2026", note: "Admitido a trámite. Calendario presupuestario aprobado por la Mesa." },
+                    2: { date: "18/11/2026", note: "Superado debate de totalidad. Abierto plazo de enmiendas parciales al articulado y secciones." }
+                },
+                docs: [
+                    { title: "Proyecto de Ley de Presupuestos 2027", code: "PDF • 5.8 MB" },
+                    { title: "Memoria Económica y Financiera", code: "PDF • 2.1 MB" }
+                ]
+            },
+            {
+                id: "11-2026/PRPL-0004",
+                type: "Proposición de Ley",
+                typeBadge: "PRPL",
+                title: "Proposición de Ley para la sostenibilidad turística, regulación de plazas y mejora de la calidad laboral en el sector hotelero",
+                proponent: "GP Socialista",
+                committee: "Comisión de Turismo, Comercio y Trabajo",
+                procedure: "Ordinario",
+                regDate: "09/02/2026",
+                lastUpdate: "28/11/2026",
+                phase: 2,
+                summary: "Propone fijar techos insularizados de plazas turísticas decrecientes, vincular la modernización de establecimientos a ratios de ergonomía laboral y reforzar la inspección contra la oferta ilegal.",
+                history: {
+                    1: { date: "18/02/2026", note: "Toma en consideración aprobada por el Pleno del Parlament." },
+                    2: { date: "28/11/2026", note: "Ampliado el plazo de presentación de enmiendas al articulado." }
+                },
+                docs: [
+                    { title: "Proposición de Ley Original (BOPIB 118)", code: "PDF • 640 KB" },
+                    { title: "Criterio del Govern respecto a la toma en consideración", code: "PDF • 310 KB" }
+                ]
+            },
+            {
+                id: "11-2026/DECL-0002",
+                type: "Decreto Ley",
+                typeBadge: "DECL",
+                title: "Decreto Ley de simplificación administrativa, agilización de inversiones estratégicas y reducción de cargas burocráticas",
+                proponent: "Govern de les Illes Balears",
+                committee: "Comisión de Asuntos Institucionales y Generales",
+                procedure: "Convalidación y tramitación como Proyecto de Ley",
+                regDate: "15/09/2026",
+                lastUpdate: "29/11/2026",
+                phase: 5,
+                summary: "Convalidado por el Pleno y tramitado como Proyecto de Ley por el procedimiento de urgencia. Introduce el silencio administrativo positivo en 42 procedimientos y digitaliza las declaraciones responsables.",
+                history: {
+                    1: { date: "25/09/2026", note: "Convalidado en Pleno y acordada su tramitación como Proyecto de Ley." },
+                    2: { date: "14/10/2026", note: "Cerrado plazo de enmiendas con 96 propuestas presentadas." },
+                    3: { date: "04/11/2026", note: "Ponencia concluida sin modificaciones sustanciales en el Título I." },
+                    4: { date: "19/11/2026", note: "Dictamen aprobado en Comisión de Asuntos Institucionales." },
+                    5: { date: "29/11/2026", note: "Incluido en el Orden del Día de la próxima sesión plenaria." }
+                },
+                docs: [
+                    { title: "Texto del Decreto Ley (BOIB)", code: "PDF • 1.9 MB" },
+                    { title: "Dictamen de la Comisión", code: "PDF • 1.1 MB" },
+                    { title: "Enmiendas mantenidas para Pleno", code: "PDF • 750 KB" }
+                ]
+            },
+            {
+                id: "11-2026/PRPL-0007",
+                type: "Proposición de Ley",
+                typeBadge: "PRPL",
+                title: "Proposición de Ley de protección de la posidonia oceánica, calidad de aguas litorales y fondeo sostenible en el archipiélago",
+                proponent: "GP MÉS per Mallorca",
+                committee: "Comisión de Medio Ambiente y Ordenación Territorial",
+                procedure: "Ordinario",
+                regDate: "03/03/2026",
+                lastUpdate: "25/11/2026",
+                phase: 3,
+                summary: "Actualiza la cartografía oficial de praderas marinas, regula el fondeo de embarcaciones de gran eslora y destina el 100% de las sanciones medioambientales al Fondo de Protección del Litoral.",
+                history: {
+                    1: { date: "17/03/2026", note: "Admitida a trámite y superada la toma en consideración." },
+                    2: { date: "22/04/2026", note: "Registradas 64 enmiendas parciales de los grupos parlamentarios." },
+                    3: { date: "25/11/2026", note: "Ponencia constituida; segunda reunión de estudio de enmiendas." }
+                },
+                docs: [
+                    { title: "Texto Proposición de Ley (BOPIB 124)", code: "PDF • 820 KB" },
+                    { title: "Compendio de Enmiendas", code: "PDF • 1.5 MB" }
+                ]
+            },
+            {
+                id: "11-2026/PRLE-0002",
+                type: "Proyecto de Ley",
+                typeBadge: "PRLE",
+                title: "Ley de conciliación de la vida personal, familiar y laboral, y de apoyo a las familias de les Illes Balears",
+                proponent: "Govern de les Illes Balears",
+                committee: "Comisión de Asuntos Sociales y Derechos Humanos",
+                procedure: "Ordinario",
+                regDate: "10/11/2025",
+                lastUpdate: "12/10/2026",
+                phase: 6,
+                summary: "Establece la gratuidad universal de la etapa educativa 0-3 años, amplía las deducciones autonómicas por nacimiento o adopción y crea ayudas directas para familias monoparentales y numerosas.",
+                history: {
+                    1: { date: "14/11/2025", note: "Admitido a trámite por la Mesa del Parlament." },
+                    2: { date: "12/12/2025", note: "Plazo de enmiendas concluido." },
+                    3: { date: "19/02/2026", note: "Informe de Ponencia aprobado." },
+                    4: { date: "18/03/2026", note: "Dictamen de Comisión aprobado por mayoría." },
+                    5: { date: "28/04/2026", note: "Aprobada definitivamente en sesión plenaria." },
+                    6: { date: "12/05/2026", note: "Publicada en el BOIB núm. 64 y BOPIB núm. 140." }
+                },
+                docs: [
+                    { title: "Ley aprobada (BOPIB 140)", code: "PDF • 1.3 MB" },
+                    { title: "Diario de Sesiones del Pleno de aprobación", code: "PDF • 2.4 MB" }
+                ]
+            },
+            {
+                id: "11-2026/PRPL-0009",
+                type: "Proposición de Ley",
+                typeBadge: "PRPL",
+                title: "Proposición de Ley de modificación de la Ley de Normalización Lingüística en el ámbito de la función pública sanitaria",
+                proponent: "GP VOX",
+                committee: "Comisión de Salud",
+                procedure: "Ordinario",
+                regDate: "14/10/2026",
+                lastUpdate: "20/11/2026",
+                phase: 1,
+                summary: "Plantea eximir del requisito de acreditación lingüística en categorías sanitarias declaradas de muy difícil cobertura en las áreas de salud de Ibiza, Formentera y Menorca.",
+                history: {
+                    1: { date: "20/11/2026", note: "Calificada por la Mesa. Pendiente de inclusión en Orden del Día para toma en consideración." }
+                },
+                docs: [
+                    { title: "Texto presentado en Registro (BOPIB 159)", code: "PDF • 410 KB" }
+                ]
+            },
+            {
+                id: "11-2026/PRPL-0011",
+                type: "Proposición de Ley",
+                typeBadge: "PRPL",
+                title: "Proposición de Ley de impulso a las comunidades energéticas locales y autoconsumo fotovoltaico en polígonos industriales",
+                proponent: "GP Popular",
+                committee: "Comisión de Economía, Industria y Energía",
+                procedure: "Ordinario",
+                regDate: "05/05/2026",
+                lastUpdate: "30/11/2026",
+                phase: 4,
+                summary: "Obliga a la instalación de cubiertas solares en naves industriales de nueva construcción superiores a 1.000 m² y simplifica la conexión a red de cooperativas energéticas municipales.",
+                history: {
+                    1: { date: "19/05/2026", note: "Toma en consideración aprobada." },
+                    2: { date: "15/06/2026", note: "Cierre de plazo de enmiendas parciales." },
+                    3: { date: "10/11/2026", note: "Informe de Ponencia emitido con consenso técnico." },
+                    4: { date: "30/11/2026", note: "En debate de Dictamen en la Comisión de Economía." }
+                },
+                docs: [
+                    { title: "Proposición de Ley (BOPIB 135)", code: "PDF • 720 KB" },
+                    { title: "Informe de Ponencia", code: "PDF • 615 KB" }
+                ]
+            },
+            {
+                id: "11-2026/PRPL-0002",
+                type: "Proposición de Ley",
+                typeBadge: "PRPL",
+                title: "Ley de protección del patrimonio marítimo tradicional y de los 'mestres d'aixa' de les Illes Balears",
+                proponent: "GP Mixto",
+                committee: "Comisión de Cultura, Educación y Deportes",
+                procedure: "Lectura única",
+                regDate: "12/01/2026",
+                lastUpdate: "15/07/2026",
+                phase: 6,
+                summary: "Declara Bien de Interés Cultural Inmaterial las técnicas tradicionales de carpintería de ribera balear y garantiza amarres sociales para embarcaciones tradicionales catalogadas.",
+                history: {
+                    1: { date: "20/01/2026", note: "Admitida a trámite por unanimidad." },
+                    2: { date: "10/02/2026", note: "Enmiendas conjuntas incorporadas." },
+                    3: { date: "05/03/2026", note: "Ponencia favorable." },
+                    4: { date: "02/04/2026", note: "Dictamen aprobado por asentimiento." },
+                    5: { date: "18/06/2026", note: "Aprobada en Pleno por unanimidad." },
+                    6: { date: "15/07/2026", note: "Publicada en el BOIB núm. 92." }
+                },
+                docs: [
+                    { title: "Ley publicada en BOIB núm. 92", code: "PDF • 980 KB" }
+                ]
+            }
+        ];
+
+        // Estado de la interfaz
+        let currentView = 'kanban';
+        let recentlyUpdatedId = null;
+        let secondsSinceSync = 3;
+
+        // Inicialización al cargar el DOM
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            renderAll();
+
+            // Listeners de filtros
+            document.getElementById('search-input').addEventListener('input', renderAll);
+            document.getElementById('filter-type').addEventListener('change', renderAll);
+            document.getElementById('filter-group').addEventListener('change', renderAll);
+
+            // Contador dinámico de "Última sincronización"
+            setInterval(() => {
+                secondsSinceSync++;
+                const syncEl = document.getElementById('last-sync-text');
+                if (secondsSinceSync < 15) {
+                    syncEl.textContent = "Última sincronización hace unos segundos";
+                } else if (secondsSinceSync < 60) {
+                    syncEl.textContent = `Última sincronización hace ${secondsSinceSync} seg.`;
+                } else {
+                    const mins = Math.floor(secondsSinceSync / 60);
+                    syncEl.textContent = `Última sincronización hace ${mins} min.`;
+                }
+            }, 1000);
+        });
+
+        // Obtener expedientes filtrados
+        function getFilteredBills() {
+            const search = document.getElementById('search-input').value.toLowerCase().trim();
+            const typeFilter = document.getElementById('filter-type').value;
+            const groupFilter = document.getElementById('filter-group').value;
+
+            // Mostrar/ocultar botón de limpiar filtros
+            const resetBtn = document.getElementById('reset-filters-btn');
+            if (search !== '' || typeFilter !== 'ALL' || groupFilter !== 'ALL') {
+                resetBtn.classList.remove('hidden');
+            } else {
+                resetBtn.classList.add('hidden');
+            }
+
+            return billsData.filter(bill => {
+                const matchesSearch = bill.id.toLowerCase().includes(search) || 
+                                      bill.title.toLowerCase().includes(search) ||
+                                      bill.proponent.toLowerCase().includes(search);
+                const matchesType = typeFilter === 'ALL' || bill.type === typeFilter;
+                const matchesGroup = groupFilter === 'ALL' || bill.proponent === groupFilter;
+                return matchesSearch && matchesType && matchesGroup;
+            });
+        }
+
+        function resetFilters() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('filter-type').value = 'ALL';
+            document.getElementById('filter-group').value = 'ALL';
+            renderAll();
+        }
+
+        // Renderizar KPIs, Kanban y Lista
+        function renderAll() {
+            updateKPIs();
+            const filtered = getFilteredBills();
+            renderKanban(filtered);
+            renderList(filtered);
+            lucide.createIcons();
+        }
+
+        // Actualizar tarjetas KPI superiores (sobre el total de la legislatura)
+        function updateKPIs() {
+            const activeCount = billsData.filter(b => b.phase >= 1 && b.phase <= 5).length;
+            const amendmentsCount = billsData.filter(b => b.phase === 2).length;
+            const plenaryCount = billsData.filter(b => b.phase === 4 || b.phase === 5).length;
+            const approvedCount = billsData.filter(b => b.phase === 6).length;
+
+            document.getElementById('kpi-active').textContent = activeCount;
+            document.getElementById('kpi-amendments').textContent = amendmentsCount;
+            document.getElementById('kpi-plenary').textContent = plenaryCount;
+            document.getElementById('kpi-approved').textContent = approvedCount;
+        }
+
+        // Estilos de insignia según tipo de ley
+        function getTypeBadgeStyle(type) {
+            switch(type) {
+                case 'Proyecto de Ley':
+                    return 'bg-blue-50 text-balear-blue border-blue-200';
+                case 'Proposición de Ley':
+                    return 'bg-amber-50 text-amber-800 border-amber-200';
+                case 'Decreto Ley':
+                    return 'bg-red-50 text-balear-crimson border-red-200';
+                default:
+                    return 'bg-slate-100 text-slate-700 border-slate-200';
+            }
+        }
+
+        // Renderizar Tablero Kanban (6 columnas)
+        function renderKanban(bills) {
+            const board = document.getElementById('kanban-board');
+            board.innerHTML = '';
+
+            PHASES.forEach(phase => {
+                const phaseBills = bills.filter(b => b.phase === phase.id);
+                const isFinal = phase.id === 6;
+
+                const col = document.createElement('div');
+                col.className = `flex flex-col rounded-xl border ${isFinal ? 'bg-emerald-50/40 border-emerald-200/80' : 'bg-slate-100/80 border-slate-200/80'} p-3 min-h-[520px]`;
+
+                col.innerHTML = `
+                    <!-- Cabecera de Columna -->
+                    <div class="flex items-center justify-between pb-3 mb-3 border-b ${isFinal ? 'border-emerald-200' : 'border-slate-200'}">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full ${isFinal ? 'bg-emerald-600' : (phase.id === 5 ? 'bg-balear-crimson' : 'bg-balear-navy')}"></span>
+                            <h3 class="text-xs font-bold uppercase tracking-wide text-balear-navy">${phase.short}</h3>
+                        </div>
+                        <span class="text-xs font-bold px-2 py-0.5 rounded-full ${isFinal ? 'bg-emerald-100 text-emerald-800' : 'bg-white text-slate-600 border border-slate-200'}">
+                            ${phaseBills.length}
+                        </span>
+                    </div>
+
+                    <!-- Contenedor de Tarjetas -->
+                    <div class="space-y-3 flex-1">
+                        ${phaseBills.length === 0 ? `
+                            <div class="h-32 border-2 border-dashed border-slate-200 rounded-lg flex items-center justify-center p-4 text-center">
+                                <span class="text-xs text-slate-400">Sin expedientes en esta fase</span>
+                            </div>
+                        ` : phaseBills.map(bill => `
+                            <article onclick="openDetailDrawer('${bill.id}')" 
+                                     class="group bg-white rounded-lg p-3.5 border border-slate-200/90 shadow-xs hover:shadow-md hover:border-balear-blue/50 transition cursor-pointer flex flex-col justify-between gap-3 ${recentlyUpdatedId === bill.id ? 'card-updated' : ''}">
+                                <div>
+                                    <div class="flex items-center justify-between gap-2 mb-2">
+                                        <span class="font-mono text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">${bill.id}</span>
+                                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded border ${getTypeBadgeStyle(bill.type)}">${bill.typeBadge}</span>
+                                    </div>
+                                    <h4 class="text-xs sm:text-[13px] font-semibold text-slate-800 group-hover:text-balear-blue leading-snug line-clamp-3">
+                                        ${bill.title}
+                                    </h4>
+                                </div>
+
+                                <div class="pt-2.5 border-t border-slate-100 flex flex-col gap-1.5">
+                                    <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
+                                        <i data-lucide="landmark" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                        <span class="truncate">${bill.proponent}</span>
+                                    </div>
+                                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                                        <span class="flex items-center gap-1">
+                                            <i data-lucide="clock" class="w-3 h-3"></i>
+                                            ${bill.lastUpdate}
+                                        </span>
+                                        <span class="text-balear-blue font-semibold opacity-0 group-hover:opacity-100 transition flex items-center gap-0.5">
+                                            Ver ficha <i data-lucide="arrow-right" class="w-3 h-3"></i>
+                                        </span>
+                                    </div>
+                                </div>
+                            </article>
+                        `).join('')}
+                    </div>
+                `;
+
+                board.appendChild(col);
+            });
+        }
+
+        // Renderizar Vista Lista / Tabla Detallada
+        function renderList(bills) {
+            const tbody = document.getElementById('list-table-body');
+            
+            if (bills.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-12 text-center text-slate-500">
+                            No se han encontrado expedientes que coincidan con los criterios de búsqueda.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = bills.map(bill => {
+                const phaseObj = PHASES.find(p => p.id === bill.phase);
+                const progressPct = Math.round((bill.phase / 6) * 100);
+                const isApproved = bill.phase === 6;
+
+                return `
+                    <tr onclick="openDetailDrawer('${bill.id}')" class="hover:bg-slate-50/90 transition cursor-pointer ${recentlyUpdatedId === bill.id ? 'bg-amber-50/70' : ''}">
+                        <td class="py-4 px-4 align-top whitespace-nowrap">
+                            <span class="font-mono text-xs font-bold text-balear-navy bg-slate-100 px-2.5 py-1 rounded block w-fit">${bill.id}</span>
+                            <span class="inline-block mt-1.5 text-[11px] font-medium px-2 py-0.5 rounded border ${getTypeBadgeStyle(bill.type)}">${bill.type}</span>
+                        </td>
+                        <td class="py-4 px-4 align-top max-w-md">
+                            <p class="font-semibold text-slate-800 leading-snug">${bill.title}</p>
+                            <p class="text-xs text-slate-500 mt-1 line-clamp-1">${bill.committee}</p>
+                        </td>
+                        <td class="py-4 px-4 align-top whitespace-nowrap">
+                            <span class="text-xs font-medium text-slate-700">${bill.proponent}</span>
+                            <span class="block text-[11px] text-slate-400 mt-0.5">Reg: ${bill.regDate}</span>
+                        </td>
+                        <td class="py-4 px-4 align-top whitespace-nowrap">
+                            <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full ${isApproved ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-50 text-balear-navy'}">
+                                <span class="w-1.5 h-1.5 rounded-full ${isApproved ? 'bg-emerald-600' : 'bg-balear-crimson'}"></span>
+                                ${phaseObj.short}
+                            </span>
+                            <span class="block text-[11px] text-slate-400 mt-1">Act: ${bill.lastUpdate}</span>
+                        </td>
+                        <td class="py-4 px-4 align-middle">
+                            <div class="flex items-center justify-between text-xs mb-1">
+                                <span class="font-semibold text-slate-600">Fase ${bill.phase}/6</span>
+                                <span class="font-bold ${isApproved ? 'text-emerald-700' : 'text-balear-blue'}">${progressPct}%</span>
+                            </div>
+                            <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-500 ${isApproved ? 'bg-emerald-600' : 'bg-balear-navy'}" style="width: ${progressPct}%"></div>
+                            </div>
+                        </td>
+                        <td class="py-4 px-4 align-middle text-right whitespace-nowrap">
+                            <button class="inline-flex items-center gap-1 text-xs font-semibold text-balear-blue hover:text-balear-crimson bg-slate-100 hover:bg-slate-200/70 px-3 py-1.5 rounded-lg transition">
+                                <span>Expediente</span>
+                                <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Cambiar entre Vista Kanban y Vista Lista
+        function switchView(view) {
+            currentView = view;
+            const kanbanSection = document.getElementById('view-kanban');
+            const listSection = document.getElementById('view-list');
+            const btnKanban = document.getElementById('btn-view-kanban');
+            const btnList = document.getElementById('btn-view-list');
+
+            if (view === 'kanban') {
+                kanbanSection.classList.remove('hidden');
+                listSection.classList.add('hidden');
+                btnKanban.className = "flex items-center gap-2 px-3.5 py-1.5 rounded-md text-sm font-medium transition bg-white text-balear-navy shadow-sm cursor-pointer";
+                btnList.className = "flex items-center gap-2 px-3.5 py-1.5 rounded-md text-sm font-medium transition text-slate-600 hover:text-balear-navy cursor-pointer";
+            } else {
+                kanbanSection.classList.add('hidden');
+                listSection.classList.remove('hidden');
+                btnList.className = "flex items-center gap-2 px-3.5 py-1.5 rounded-md text-sm font-medium transition bg-white text-balear-navy shadow-sm cursor-pointer";
+                btnKanban.className = "flex items-center gap-2 px-3.5 py-1.5 rounded-md text-sm font-medium transition text-slate-600 hover:text-balear-navy cursor-pointer";
+            }
+        }
+
+        // Abrir Panel Lateral (Drawer) con detalles del expediente
+        function openDetailDrawer(billId) {
+            const bill = billsData.find(b => b.id === billId);
+            if (!bill) return;
+
+            document.getElementById('drawer-code').textContent = bill.id;
+            document.getElementById('drawer-type').textContent = bill.type;
+            document.getElementById('drawer-title').textContent = bill.title;
+            document.getElementById('drawer-proponent').textContent = bill.proponent;
+            document.getElementById('drawer-date').textContent = bill.regDate;
+            document.getElementById('drawer-committee').textContent = bill.committee;
+            document.getElementById('drawer-procedure').textContent = bill.procedure;
+            document.getElementById('drawer-summary').textContent = bill.summary;
+            document.getElementById('drawer-progress-badge').textContent = `Fase ${bill.phase} de 6`;
+
+            // Renderizar documentos simulados
+            const docsContainer = document.getElementById('drawer-docs');
+            docsContainer.innerHTML = bill.docs.map(doc => `
+                <a href="javascript:void(0)" onclick="showToast('Descarga simulada', 'Abriendo documento oficial: ${doc.title}', 'info')" 
+                   class="flex items-center justify-between p-3 rounded-lg border border-slate-200 hover:border-balear-blue hover:bg-blue-50/40 transition group">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded bg-red-50 text-balear-crimson flex items-center justify-center shrink-0">
+                            <i data-lucide="file-down" class="w-4 h-4"></i>
+                        </div>
+                        <div class="truncate">
+                            <p class="text-xs font-semibold text-slate-700 group-hover:text-balear-navy truncate">${doc.title}</p>
+                            <p class="text-[10px] text-slate-400">${doc.code}</p>
+                        </div>
+                    </div>
+                    <i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-400 group-hover:text-balear-blue shrink-0 ml-2"></i>
+                </a>
+            `).join('');
+
+            // Renderizar Timeline cronológico de las 6 fases
+            const timelineContainer = document.getElementById('drawer-timeline');
+            timelineContainer.innerHTML = PHASES.map(phase => {
+                const isCompleted = phase.id < bill.phase || (phase.id === 6 && bill.phase === 6);
+                const isCurrent = phase.id === bill.phase && bill.phase !== 6;
+                const historyEntry = bill.history[phase.id];
+
+                let dotClass = "bg-slate-200 border-white text-slate-400";
+                let statusBadge = `<span class="text-[10px] font-medium text-slate-400 bg-slate-100 px-2 py-0.5 rounded">Pendiente</span>`;
+
+                if (isCompleted) {
+                    dotClass = "bg-emerald-600 border-emerald-100 text-white";
+                    statusBadge = `<span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">Completada</span>`;
+                } else if (isCurrent) {
+                    dotClass = "bg-balear-gold border-amber-100 text-balear-navy ring-4 ring-amber-100";
+                    statusBadge = `<span class="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded">En curso</span>`;
+                }
+
+                return `
+                    <div class="relative">
+                        <!-- Punto de estado -->
+                        <span class="absolute -left-[33px] top-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center ${dotClass}">
+                            ${isCompleted ? '<i data-lucide="check" class="w-2.5 h-2.5"></i>' : ''}
+                        </span>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h4 class="text-sm font-bold ${isCompleted || isCurrent ? 'text-balear-navy' : 'text-slate-400'}">${phase.full}</h4>
+                            ${statusBadge}
+                        </div>
+
+                        <p class="text-xs text-slate-500 mt-1">${phase.desc}</p>
+
+                        ${historyEntry ? `
+                            <div class="mt-2 bg-slate-50 border border-slate-200/80 rounded-lg p-2.5 text-xs">
+                                <span class="font-mono font-semibold text-balear-blue">${historyEntry.date}:</span>
+                                <span class="text-slate-700 ml-1">${historyEntry.note}</span>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+
+            // Mostrar backdrop y drawer con animación
+            const backdrop = document.getElementById('detail-drawer-backdrop');
+            const drawer = document.getElementById('detail-drawer');
+            backdrop.classList.remove('hidden');
+            setTimeout(() => {
+                backdrop.classList.remove('opacity-0');
+                drawer.classList.remove('translate-x-full');
+            }, 10);
+        }
+
+        function closeDetailDrawer() {
+            const backdrop = document.getElementById('detail-drawer-backdrop');
+            const drawer = document.getElementById('detail-drawer');
+            backdrop.classList.add('opacity-0');
+            drawer.classList.add('translate-x-full');
+            setTimeout(() => {
+                backdrop.classList.add('hidden');
+            }, 300);
+        }
+
+        // Simular una actualización en tiempo real desde el scraper/servidor del Parlament
+        function simulateLiveUpdate() {
+            // Buscar leyes que aún no estén aprobadas (fase < 6)
+            const eligibleBills = billsData.filter(b => b.phase < 6);
+            
+            if (eligibleBills.length === 0) {
+                showToast("Legislatura completada", "Todas las iniciativas de muestra han alcanzado la fase final.", "info");
+                return;
+            }
+
+            // Seleccionar una ley al azar
+            const randomBill = eligibleBills[Math.floor(Math.random() * eligibleBills.length)];
+            const oldPhase = randomBill.phase;
+            const newPhase = oldPhase + 1;
+            const newPhaseObj = PHASES.find(p => p.id === newPhase);
+
+            // Actualizar datos de la ley
+            randomBill.phase = newPhase;
+            const now = new Date();
+            const timeStr = `Hoy, ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            randomBill.lastUpdate = timeStr;
+
+            // Añadir entrada al historial
+            const dateStr = now.toLocaleDateString('es-ES');
+            const dynamicNotes = {
+                2: "Publicado acuerdo de apertura de plazo de enmiendas en el BOPIB.",
+                3: "Constituida la Ponencia e iniciado el estudio de las enmiendas presentadas.",
+                4: "Aprobado el Dictamen en sesión de Comisión parlamentaria.",
+                5: "Calificado para su debate y votación final en el próximo Pleno.",
+                6: "¡Ley aprobada por el Pleno del Parlament! Remitida para publicación en BOIB."
+            };
+            randomBill.history[newPhase] = {
+                date: dateStr,
+                note: dynamicNotes[newPhase] || "Avance registrado automáticamente desde parlamentib.es."
+            };
+
+            // Reiniciar contador de sincronización
+            secondsSinceSync = 0;
+            document.getElementById('last-sync-text').textContent = "Última sincronización hace unos segundos";
+
+            // Marcar tarjeta para destello visual
+            recentlyUpdatedId = randomBill.id;
+            renderAll();
+
+            // Si el drawer estaba abierto con esta ley, refrescarlo
+            const drawer = document.getElementById('detail-drawer');
+            if (!drawer.classList.contains('translate-x-full') && document.getElementById('drawer-code').textContent === randomBill.id) {
+                openDetailDrawer(randomBill.id);
+            }
+
+            // Mostrar notificación Toast
+            showToast(
+                `Actualización BOPIB • ${randomBill.id}`,
+                `Avanza a "${newPhaseObj.short}": ${randomBill.title.substring(0, 75)}...`,
+                newPhase === 6 ? 'success' : 'live'
+            );
+
+            setTimeout(() => {
+                recentlyUpdatedId = null;
+            }, 3000);
+        }
+
+        // Sistema de Notificaciones Toast
+        function showToast(title, message, variant = 'live') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const borderColors = {
+                live: 'border-l-4 border-l-balear-gold',
+                success: 'border-l-4 border-l-emerald-600',
+                info: 'border-l-4 border-l-balear-blue'
+            };
+
+            toast.className = `pointer-events-auto bg-balear-navy text-white rounded-xl shadow-2xl p-4 border border-white/10 ${borderColors[variant]} transform transition-all duration-300 translate-y-4 opacity-0 flex items-start gap-3`;
+            
+            toast.innerHTML = `
+                <div class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
+                    <i data-lucide="${variant === 'success' ? 'award' : 'bell-ring'}" class="w-4 h-4 text-balear-gold"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-xs font-bold text-balear-gold uppercase tracking-wider">${title}</p>
+                        <span class="text-[10px] text-slate-400">Ahora</span>
+                    </div>
+                    <p class="text-xs text-slate-100 mt-1 leading-relaxed">${message}</p>
+                </div>
+                <button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-white cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            // Animar entrada
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-4', 'opacity-0');
+            });
+
+            // Auto-eliminar tras 6 segundos
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 6000);
+        }
+    </script>
+</body>
+</html>
